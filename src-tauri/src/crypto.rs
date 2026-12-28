@@ -86,12 +86,14 @@ fn unlock_memory(ptr: *const u8, len: usize) {
 }
 
 /// Page-locked, auto-zeroizing secret byte container.
-#[derive(Zeroize, ZeroizeOnDrop)]
+#[derive(Zeroize)]
 pub struct SecretBuffer {
     data: Vec<u8>,
     #[zeroize(skip)]
     locked: bool,
 }
+
+impl ZeroizeOnDrop for SecretBuffer {}
 
 impl SecretBuffer {
     pub fn from_vec(data: Vec<u8>) -> Self {

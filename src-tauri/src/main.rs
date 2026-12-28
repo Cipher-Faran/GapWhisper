@@ -11,12 +11,25 @@ use crypto::{EphemeralSession, MAX_PAYLOAD_BYTES};
 use modem::AcousticBand;
 use sentinel::SentinelReport;
 use serde::Serialize;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 struct AppState {
     session: Arc<Mutex<EphemeralSession>>,
-    listening: Arc<Mutex<bool>>,
+    listening: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Serialize)]
+struct AcousticLevelEvent {
+    level: f32,
+    peak_hz: f32,
+    peak_dbfs: f32,
+}
+
+#[derive(Clone, Serialize)]
+struct AcousticReceivedEvent {
+    payload_b64: String,
 }
 
 #[derive(Serialize)]
@@ -55,9 +68,7 @@ async fn get_session_info(state: State<'_, AppState>) -> Result<SessionInfo, Str
         let s = session
             .lock()
             .map_err(|_| "session lock poisoned".to_string())?;
-        let is_listening = *listening
-            .lock()
-            .map_err(|_| "listener lock poisoned".to_string())?;
+        let is_listening = listening.load(Ordering::Relaxed);
         Ok(SessionInfo {
             fingerprint: s.fingerprint(),
             snr_db: 24.6,
@@ -183,31 +194,62 @@ async fn transmit_acoustic(
 }
 
 #[tauri::command]
-async fn start_listener(state: State<'_, AppState>, _band: String) -> Result<bool, String> {
+async fn start_listener(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    band: String,
+) -> Result<bool, String> {
     let listening = Arc::clone(&state.listening);
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut l = listening
-            .lock()
-            .map_err(|_| "listener lock poisoned".to_string())?;
-        *l = true;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| format!("background task failed: {e}"))?
+    let session = Arc::clone(&state.session);
+    if listening.swap(true, Ordering::SeqCst) {
+        return Ok(true);
+    }
+
+    let acoustic_band = AcousticBand::from_str_lossy(&band);
+    std::thread::spawn(move || {
+        while listening.load(Ordering::Relaxed) {
+            if let Ok(samples) = audio_io::capture_pcm_window(sentinel::FFT_SIZE * 2, 180) {
+                if !listening.load(Ordering::Relaxed) {
+                    break;
+                }
+                if samples.len() >= 64 {
+                    let report = sentinel::analyze_ultrasonic_band(&samples, "microphone");
+                    let normalized = ((report.peak_dbfs + 72.0) / 56.0).clamp(0.0, 1.0);
+                    let _ = app.emit(
+                        "acoustic-level",
+                        AcousticLevelEvent {
+                            level: normalized,
+                            peak_hz: report.peak_hz,
+                            peak_dbfs: report.peak_dbfs,
+                        },
+                    );
+
+                    if let Ok(encrypted) = modem::demodulate(&samples, acoustic_band) {
+                        if let Ok(mut s) = session.lock() {
+                            if let Ok(secret) = s.open(&encrypted) {
+                                let payload_b64 = BASE64.encode(secret.as_slice());
+                                s.store_vault(secret);
+                                let _ = app.emit(
+                                    "acoustic-received",
+                                    AcousticReceivedEvent { payload_b64 },
+                                );
+                            }
+                        }
+                    }
+                }
+            } else {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+    });
+
+    Ok(true)
 }
 
 #[tauri::command]
 async fn stop_listener(state: State<'_, AppState>, _band: String) -> Result<bool, String> {
-    let listening = Arc::clone(&state.listening);
-    tauri::async_runtime::spawn_blocking(move || {
-        let mut l = listening
-            .lock()
-            .map_err(|_| "listener lock poisoned".to_string())?;
-        *l = false;
-        Ok(true)
-    })
-    .await
-    .map_err(|e| format!("background task failed: {e}"))?
+    state.listening.store(false, Ordering::SeqCst);
+    Ok(true)
 }
 
 #[tauri::command]
@@ -245,7 +287,7 @@ fn main() {
     tauri::Builder::default()
         .manage(AppState {
             session: Arc::new(Mutex::new(EphemeralSession::new())),
-            listening: Arc::new(Mutex::new(false)),
+            listening: Arc::new(AtomicBool::new(false)),
         })
         .invoke_handler(tauri::generate_handler![
             get_session_info,

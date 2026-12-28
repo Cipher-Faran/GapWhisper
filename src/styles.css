@@ -48,7 +48,8 @@ body {
   background: var(--bg-canvas);
   color: var(--text-primary);
   min-height: 100vh;
-  transition: background 0.25s ease, color 0.25s ease;
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -75,6 +76,10 @@ body {
   align-items: center;
   justify-content: space-between;
   box-shadow: var(--shadow-sm);
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .brand-group {
@@ -197,6 +202,10 @@ body {
   flex-wrap: wrap;
   gap: 10px;
   box-shadow: var(--shadow-sm);
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .segmented-tabs {
@@ -318,7 +327,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: background 0.22s ease, border-color 0.22s ease;
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pro-tile-label {
@@ -475,8 +487,10 @@ body {
   flex-direction: column;
   gap: 14px;
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 0.24s ease,
-              border-color 0.24s ease;
+              background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card:hover {
@@ -522,7 +536,9 @@ textarea.secret-input {
   font-size: 12.5px;
   padding: 12px;
   outline: none;
-  transition: border-color 0.2s ease;
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 textarea.secret-input:focus {
@@ -735,6 +751,10 @@ textarea.secret-input:focus {
   border: 1px solid var(--border-color);
   overflow: hidden;
   box-shadow: var(--shadow-md);
+  transition: background 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 #waveCanvas {

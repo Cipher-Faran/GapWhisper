@@ -132,9 +132,45 @@
     applyTheme(state.theme === 'light' ? 'dark' : 'light');
   });
 
+  // Strict Reset-on-Close Rule: turning Pro Mode OFF resets all manual overrides
+  // back to secure factory defaults (Standard 18.2–21.4 kHz, ECC ENABLED, Auto-Wipe 30s).
+  function resetProDefaults() {
+    state.profile = 'standard';
+    profileSelect.value = 'standard';
+    state.band = 'ultrasonic';
+    document.querySelectorAll('.band-btn').forEach((b) => {
+      const isUltra = b.dataset.band === 'ultrasonic';
+      b.classList.toggle('active', isUltra);
+      if (isUltra) positionPill(bandPill, b);
+    });
+    updateOscModeLabel();
+    if (state.transmitting) {
+      stopConstantTone(false);
+    }
+
+    state.eccEnabled = true;
+    eccToggle.classList.add('active');
+    eccToggle.setAttribute('aria-checked', 'true');
+    eccStatusBadge.textContent = 'ENABLED';
+    eccStatusBadge.classList.add('enabled');
+    eccStatusBadge.classList.remove('bypassed');
+
+    state.wipeDuration = 30;
+    wipeTimerSeg.querySelectorAll('.mini-seg-btn').forEach((b) => {
+      b.classList.toggle('active', Number(b.dataset.seconds) === 30);
+    });
+    if (wipeBanner.classList.contains('visible')) {
+      state.wipeSeconds = Math.min(state.wipeSeconds, 30);
+      wipeCountdown.textContent = `${state.wipeSeconds}s`;
+    }
+  }
+
   // Pro Mode Toggle (Default OFF / Collapsed)
   function toggleProMode() {
     state.proMode = !state.proMode;
+    if (!state.proMode) {
+      resetProDefaults();
+    }
     proToggle.classList.toggle('active', state.proMode);
     proToggle.setAttribute('aria-pressed', String(state.proMode));
     proDrawer.classList.toggle('open', state.proMode);
@@ -320,6 +356,22 @@
       }
     });
   });
+
+  // Subscribe to real-time Tauri microphone listener events
+  if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
+    window.__TAURI__.event.listen('acoustic-level', (ev) => {
+      if (!state.listening || state.transmitting) return;
+      const lvl = ev && ev.payload && typeof ev.payload.level === 'number' ? ev.payload.level : 0;
+      state.targetEnergy = Math.max(0.32, Math.min(0.95, 0.25 + lvl * 0.75));
+    }).catch(() => {});
+
+    window.__TAURI__.event.listen('acoustic-received', (ev) => {
+      if (!ev || !ev.payload || !ev.payload.payload_b64) return;
+      const text = new TextDecoder().decode(base64ToBytes(ev.payload.payload_b64));
+      rxStateBadge.textContent = 'VERIFIED';
+      populateVault(text, 'Live mic reception • RS(255,223) + AES-256-GCM verified');
+    }).catch(() => {});
+  }
 
   // Session Status Initialization
   async function initSessionInfo() {
@@ -736,7 +788,7 @@
     ctx.stroke();
     ctx.restore();
 
-    // Crisp 1.35px multi-harmonic jagged PCM waveform with cyan-violet glow
+    // Crisp 1.4px multi-harmonic jagged PCM waveform with cyan-violet glow
     const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
     lineGrad.addColorStop(0, '#06B6D4');
     lineGrad.addColorStop(0.5, '#3B82F6');
@@ -744,11 +796,11 @@
 
     ctx.save();
     ctx.beginPath();
-    ctx.lineWidth = 1.35;
+    ctx.lineWidth = 1.4;
     ctx.lineJoin = 'round';
     ctx.strokeStyle = lineGrad;
-    ctx.shadowColor = 'rgba(59, 130, 246, 0.55)';
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = 'rgba(59, 130, 246, 0.62)';
+    ctx.shadowBlur = 12;
 
     const step = 2.5;
     for (let x = 0; x <= w; x += step) {
@@ -756,9 +808,9 @@
       const envelope = Math.pow(Math.sin(norm * Math.PI), 0.9);
       const h1 = Math.sin(x * 0.17 + phase * 0.28) * 0.48;
       const h2 = Math.cos(x * 0.43 - phase * 0.36) * 0.36;
-      const h3 = Math.sin(x * 1.15 + phase * 0.72) * 0.22;
-      const jitter = Math.sin(x * 2.15 - phase * 0.95) * 0.24;
-      const amp = (h1 + h2 + h3 + jitter) * (h * 0.34) * state.currentEnergy * envelope;
+      const h3 = Math.sin(x * 1.15 + phase * 0.72) * 0.24;
+      const jitter = Math.sin(x * 2.15 - phase * 0.95) * 0.26;
+      const amp = (h1 + h2 + h3 + jitter) * (h * 0.36) * state.currentEnergy * envelope;
       const y = midY + amp;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);

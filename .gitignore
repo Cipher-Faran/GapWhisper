@@ -1,0 +1,19 @@
+# Build artifacts
+target/
+src-tauri/target/
+node_modules/
+dist/
+build/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
+
+# Temporary audio / test artifacts
+*.wav
+*.tmp
+*.log

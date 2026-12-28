@@ -3,7 +3,7 @@
 
   const MAX_PAYLOAD_BYTES = 4096;
   const MAX_WAV_BYTES = 2 * 1024 * 1024;
-  const SAMPLE_KEY_SHARD = `-----BEGIN GAPWHISPER SHARD-----\nMIIBVQIBADANBgkqhkiG9w0BAQEFAASCAT8wggE7AgEAAkEA\nGW-SHARD-01::EPHEMERAL-AIRGAP-TEST-MATERIAL\n-----END GAPWHISPER SHARD-----`;
+  const THEME_STORAGE_KEY = 'gapwhisper-theme';
 
   // Detect Tauri v2 IPC bridge when running as desktop app
   const tauriInvoke =
@@ -11,9 +11,17 @@
       ? window.__TAURI__.core.invoke
       : null;
 
+  const savedTheme = (() => {
+    try {
+      const t = localStorage.getItem(THEME_STORAGE_KEY);
+      return t === 'dark' || t === 'light' ? t : 'light';
+    } catch (_) {
+      return 'light';
+    }
+  })();
+
   const state = {
-    theme: 'light',
-    proMode: false,
+    theme: savedTheme,
     tab: 'send',
     band: 'ultrasonic',
     transmitting: false,
@@ -24,8 +32,7 @@
     wipeSeconds: 30,
     targetEnergy: 0.14,
     currentEnergy: 0.14,
-    lastWavUrl: null,
-    sessionKeyFp: 'X25519 • initializing...'
+    lastWavUrl: null
   };
 
   async function ipc(cmd, args = {}) {
@@ -41,12 +48,8 @@
   // Elements
   const themeBtn = document.getElementById('themeBtn');
   const themeIcon = document.getElementById('themeIcon');
-  const proToggle = document.getElementById('proToggle');
-  const proDrawer = document.getElementById('proDrawer');
   const tabPill = document.getElementById('tabPill');
   const bandPill = document.getElementById('bandPill');
-  const sessionFpEl = document.getElementById('sessionFp');
-  const channelTelemetryEl = document.getElementById('channelTelemetry');
   const oscModeLabel = document.getElementById('oscModeLabel');
   const liveBadge = document.getElementById('liveBadge');
   const payloadInput = document.getElementById('payloadInput');
@@ -103,25 +106,19 @@
     }
   }
 
-  themeBtn.addEventListener('click', () => {
-    state.theme = state.theme === 'light' ? 'dark' : 'light';
+  function applyTheme(theme) {
+    state.theme = theme === 'dark' ? 'dark' : 'light';
     document.documentElement.setAttribute('data-theme', state.theme);
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, state.theme);
+    } catch (_) {}
     updateThemeIcon();
-  });
-
-  // Pro Mode Toggle
-  function toggleProMode() {
-    state.proMode = !state.proMode;
-    proToggle.classList.toggle('active', state.proMode);
-    proToggle.setAttribute('aria-pressed', String(state.proMode));
-    proDrawer.classList.toggle('open', state.proMode);
   }
-  proToggle.addEventListener('click', toggleProMode);
-  proToggle.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      toggleProMode();
-    }
+
+  applyTheme(state.theme);
+
+  themeBtn.addEventListener('click', () => {
+    applyTheme(state.theme === 'light' ? 'dark' : 'light');
   });
 
   // Tab Navigation with Sliding Pill
@@ -219,20 +216,11 @@
     });
   });
 
-  // Session Key Initialization
+  // Session Status Initialization
   async function initSessionInfo() {
     const res = await ipc('get_session_info');
     if (res && !res.__error && res.fingerprint) {
-      state.sessionKeyFp = `X25519 • ${res.fingerprint}`;
-      sessionFpEl.textContent = state.sessionKeyFp;
-      channelTelemetryEl.textContent = `SNR: +${res.snr_db.toFixed(1)} dB • BER: ${res.ber_pct.toFixed(2)}%`;
       liveBadge.innerHTML = '<span class="status-dot"></span>AIR-GAP READY (RUST)';
-    } else {
-      const rand = new Uint8Array(6);
-      crypto.getRandomValues(rand);
-      const fp = Array.from(rand).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(':');
-      state.sessionKeyFp = `X25519 • ${fp}`;
-      sessionFpEl.textContent = state.sessionKeyFp;
     }
   }
   initSessionInfo();
@@ -278,10 +266,6 @@
     attachLabel.innerHTML = `Attached: <strong>${escapeHtml(name)}</strong> (${bytes.length} B)`;
     updateByteCount();
   }
-
-  document.getElementById('sampleFileBtn').addEventListener('click', () => {
-    attachFile('key_shard.pem', new TextEncoder().encode(SAMPLE_KEY_SHARD));
-  });
 
   const fileInput = document.getElementById('fileInput');
   document.getElementById('browseFileBtn').addEventListener('click', () => fileInput.click());
@@ -399,9 +383,6 @@
 
     if (rustRes && !rustRes.__error && rustRes.wav_b64) {
       showWavDownload(base64ToBytes(rustRes.wav_b64), rustRes.sha256);
-      if (rustRes.fingerprint) {
-        sessionFpEl.textContent = `X25519 • ${rustRes.fingerprint}`;
-      }
       return;
     }
 
@@ -503,23 +484,6 @@
     rxStateBadge.textContent = state.listening ? 'LISTENING' : 'STANDBY';
     state.targetEnergy = state.listening ? 0.48 : 0.14;
     await ipc(state.listening ? 'start_listener' : 'stop_listener', { band: state.band });
-  });
-
-  document.getElementById('simIncomingBtn').addEventListener('click', async () => {
-    if (state.transmitting) return;
-    state.transmitting = true;
-    state.targetEnergy = 0.85;
-    startConstantTone();
-    rxStateBadge.textContent = 'DECODING...';
-    await new Promise((r) => setTimeout(r, 1500));
-    stopConstantTone(false);
-    state.transmitting = false;
-    state.targetEnergy = 0.14;
-    rxStateBadge.textContent = 'VERIFIED';
-    populateVault(
-      payloadInput.value || 'GW-VAULT-KEY::X25519-9941-ALPHA-NODE-PROD-TOKEN',
-      'Simulated loopback • X25519 + AES-256-GCM verified'
-    );
   });
 
   const wavImportInput = document.getElementById('wavImportInput');

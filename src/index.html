@@ -39,12 +39,8 @@
       </div>
 
       <div class="header-controls">
-        <div class="pro-toggle-wrap" id="proToggle" role="button" tabindex="0" aria-pressed="false">
-          <span>Pro Mode</span>
-          <div class="switch"></div>
-        </div>
-        <button class="theme-btn" id="themeBtn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
-          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <button class="theme-btn" id="themeBtn" type="button" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
           </svg>
         </button>
@@ -67,26 +63,6 @@
       </div>
     </nav>
 
-    <!-- Collapsible 2x2 Pro Mode Telemetry Drawer -->
-    <section class="pro-drawer" id="proDrawer" aria-label="Pro Mode Telemetry">
-      <div class="pro-tile">
-        <span class="pro-tile-label">Modulation &amp; FEC</span>
-        <span class="pro-tile-val mono">MFSK-16 + Reed-Solomon (255,223)</span>
-      </div>
-      <div class="pro-tile">
-        <span class="pro-tile-label">Ephemeral Session Key</span>
-        <span class="pro-tile-val mono" id="sessionFp">X25519 • initializing...</span>
-      </div>
-      <div class="pro-tile">
-        <span class="pro-tile-label">Channel Telemetry</span>
-        <span class="pro-tile-val mono" id="channelTelemetry">SNR: +24.6 dB • BER: 0.00%</span>
-      </div>
-      <div class="pro-tile">
-        <span class="pro-tile-label">Acoustic Buffer</span>
-        <span class="pro-tile-val mono">48.0 kHz • 16-bit PCM • Zero-Net</span>
-      </div>
-    </section>
-
     <!-- SEND WORKSPACE -->
     <main class="workspace-panel active" id="panel-send">
       <div class="grid-2">
@@ -100,7 +76,6 @@
           <div class="dropzone" id="sendDropzone">
             <span id="attachLabel">Optional attachment (≤ 4 KB): <strong>None</strong></span>
             <div class="dropzone-actions">
-              <button class="btn-secondary" id="sampleFileBtn" type="button">+ key_shard.pem</button>
               <input type="file" id="fileInput" hidden />
               <button class="btn-secondary" id="browseFileBtn" type="button">Browse</button>
             </div>
@@ -150,7 +125,6 @@
           </div>
           <div class="btn-row">
             <button class="btn-primary" id="listenBtn" type="button">Start Acoustic Listener</button>
-            <button class="btn-secondary" id="simIncomingBtn" type="button">Simulate Incoming Secret</button>
           </div>
           <div class="dropzone">
             <span>Decode offline <strong>.WAV</strong> capsule file (≤ 2 MB)</span>

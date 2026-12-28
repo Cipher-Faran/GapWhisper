@@ -53,13 +53,15 @@
 
     <!-- Row 2: Secondary Navigation & Mode Toggle -->
     <nav class="sub-nav">
-      <div class="segmented-tabs" role="tablist">
+      <div class="segmented-tabs" id="tabTrack" role="tablist">
+        <div class="sliding-pill" id="tabPill" aria-hidden="true"></div>
         <button class="tab-btn active" data-tab="send" role="tab" aria-selected="true">Send</button>
         <button class="tab-btn" data-tab="receive" role="tab" aria-selected="false">Receive</button>
         <button class="tab-btn" data-tab="sentinel" role="tab" aria-selected="false">Sentinel</button>
       </div>
 
-      <div class="band-switch" role="group" aria-label="Acoustic Mode">
+      <div class="band-switch" id="bandTrack" role="group" aria-label="Acoustic Mode">
+        <div class="sliding-pill band-pill" id="bandPill" aria-hidden="true"></div>
         <button class="band-btn active" data-band="ultrasonic">Ultrasonic</button>
         <button class="band-btn" data-band="audible">Audible</button>
       </div>

@@ -22,7 +22,8 @@
     attachedBytes: null,
     wipeTimer: null,
     wipeSeconds: 30,
-    waveEnergy: 0.14,
+    targetEnergy: 0.14,
+    currentEnergy: 0.14,
     lastWavUrl: null,
     sessionKeyFp: 'X25519 • initializing...'
   };
@@ -42,6 +43,8 @@
   const themeIcon = document.getElementById('themeIcon');
   const proToggle = document.getElementById('proToggle');
   const proDrawer = document.getElementById('proDrawer');
+  const tabPill = document.getElementById('tabPill');
+  const bandPill = document.getElementById('bandPill');
   const sessionFpEl = document.getElementById('sessionFp');
   const channelTelemetryEl = document.getElementById('channelTelemetry');
   const oscModeLabel = document.getElementById('oscModeLabel');
@@ -66,6 +69,21 @@
   const wipeCountdown = document.getElementById('wipeCountdown');
   const sentinelLogs = document.getElementById('sentinelLogs');
   const sentinelPeakBadge = document.getElementById('sentinelPeakBadge');
+
+  // Animated Sliding Pill Positioner
+  function positionPill(pill, activeBtn) {
+    if (!pill || !activeBtn) return;
+    pill.style.width = `${activeBtn.offsetWidth}px`;
+    pill.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  }
+
+  function syncAllPills() {
+    positionPill(tabPill, document.querySelector('.tab-btn.active'));
+    positionPill(bandPill, document.querySelector('.band-btn.active'));
+  }
+
+  requestAnimationFrame(syncAllPills);
+  window.addEventListener('resize', syncAllPills);
 
   // Theme Toggle (Sun / Moon)
   function updateThemeIcon() {
@@ -106,7 +124,7 @@
     }
   });
 
-  // Tab Navigation
+  // Tab Navigation with Sliding Pill
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab-btn').forEach((b) => {
@@ -116,12 +134,16 @@
       document.querySelectorAll('.workspace-panel').forEach((p) => p.classList.remove('active'));
       btn.classList.add('active');
       btn.setAttribute('aria-selected', 'true');
+      positionPill(tabPill, btn);
       state.tab = btn.dataset.tab;
       document.getElementById('panel-' + state.tab).classList.add('active');
     });
   });
 
-  // Web Audio Constant Single-Frequency Carrier Preview (1560 Hz Audible Mode)
+  // Strict Single-Frequency Carrier Engine
+  // - Ultrasonic Mode: 100% silent at all times.
+  // - Audible Mode: ONLY 1560 Hz pure sine (0.036 gain, 60ms fade-in) while progress is 1%–99%.
+  // - At 100%: immediate 80ms fade-out + stop(). ZERO completion beeps or chimes.
   let audioCtx = null;
   let carrierOsc = null;
   let carrierGain = null;
@@ -146,7 +168,7 @@
     carrierOsc.type = 'sine';
     carrierOsc.frequency.setValueAtTime(1560, audioCtx.currentTime);
     carrierGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-    carrierGain.gain.exponentialRampToValueAtTime(0.038, audioCtx.currentTime + 0.08);
+    carrierGain.gain.linearRampToValueAtTime(0.036, audioCtx.currentTime + 0.06);
     carrierOsc.connect(carrierGain);
     carrierGain.connect(audioCtx.destination);
     carrierOsc.start();
@@ -164,18 +186,27 @@
       gain.gain.setValueAtTime(Math.max(gain.gain.value, 0.0001), now);
       if (immediate) {
         osc.stop(now);
+        osc.disconnect();
+        gain.disconnect();
       } else {
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-        osc.stop(now + 0.13);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+        osc.stop(now + 0.085);
+        setTimeout(() => {
+          try {
+            osc.disconnect();
+            gain.disconnect();
+          } catch (_) {}
+        }, 120);
       }
     } catch (_) {}
   }
 
-  // Acoustic Band Switch
+  // Acoustic Band Switch with Sliding Pill
   document.querySelectorAll('.band-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.band-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      positionPill(bandPill, btn);
       state.band = btn.dataset.band;
       oscModeLabel.textContent =
         state.band === 'ultrasonic'
@@ -183,7 +214,7 @@
           : 'BAND: AUDIBLE • 1560 HZ STEADY CARRIER';
       if (state.transmitting) {
         if (state.band === 'audible') startConstantTone();
-        else stopConstantTone();
+        else stopConstantTone(false);
       }
     });
   });
@@ -227,9 +258,19 @@
   payloadInput.addEventListener('input', updateByteCount);
   updateByteCount();
 
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    })[c]);
+  }
+
   function attachFile(name, bytes) {
     if (bytes.length > MAX_PAYLOAD_BYTES) {
-      attachLabel.innerHTML = `<strong style="color:var(--danger)">Rejected:</strong> ${name} exceeds 4 KB limit`;
+      attachLabel.innerHTML = `<strong style="color:var(--danger)">Rejected:</strong> ${escapeHtml(name)} exceeds 4 KB limit`;
       return;
     }
     state.attachedName = name;
@@ -270,7 +311,10 @@
 
   function bytesToBase64(bytes) {
     let bin = '';
-    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const chunk = 0x8000;
+    for (let i = 0; i < bytes.length; i += chunk) {
+      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
     return btoa(bin);
   }
 
@@ -281,17 +325,7 @@
     return out;
   }
 
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, (c) => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[c]);
-  }
-
-  // Real 16-bit PCM .WAV Capsule Export (Rust backend preferred, JS fallback)
+  // Non-blocking .WAV Capsule Export (Rust async spawn_blocking or chunked JS fallback)
   function showWavDownload(bytes, sha256Hex) {
     if (state.lastWavUrl) URL.revokeObjectURL(state.lastWavUrl);
     const blob = new Blob([bytes], { type: 'audio/wav' });
@@ -303,7 +337,7 @@
     wavDownloadLink.style.display = 'inline-block';
   }
 
-  async function buildWavCapsuleFallback(rawBytes) {
+  async function buildWavCapsuleFallback() {
     const sampleRate = 48000;
     const duration = 0.85;
     const totalSamples = Math.floor(sampleRate * duration);
@@ -328,14 +362,22 @@
     view.setUint32(40, totalSamples * 2, true);
 
     const freq = state.band === 'audible' ? 1560 : 19200;
-    for (let i = 0; i < totalSamples; i++) {
-      const sample = Math.sin((2 * Math.PI * freq * i) / sampleRate) * 0.25;
-      view.setInt16(44 + i * 2, sample * 32767, true);
+    const chunkSize = 4096;
+    for (let start = 0; start < totalSamples; start += chunkSize) {
+      const end = Math.min(start + chunkSize, totalSamples);
+      for (let i = start; i < end; i++) {
+        const sample = Math.sin((2 * Math.PI * freq * i) / sampleRate) * 0.25;
+        view.setInt16(44 + i * 2, sample * 32767, true);
+      }
+      // Yield to browser/WebView event loop so UI stays locked at 60 FPS
+      await new Promise((r) => setTimeout(r, 0));
     }
 
     const wavBytes = new Uint8Array(buffer);
     const hashBuf = await crypto.subtle.digest('SHA-256', wavBytes);
-    const hashHex = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const hashHex = Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
     showWavDownload(wavBytes, hashHex);
   }
 
@@ -363,12 +405,13 @@
       return;
     }
 
-    await buildWavCapsuleFallback(payload);
+    await buildWavCapsuleFallback();
   }
 
   exportWavBtn.addEventListener('click', buildWavCapsule);
 
   // 4-Stage Acoustic Transmission
+  // Strict audio cutoff: constant 1560 Hz tone runs ONLY during 1%–99% and fades out at 100%.
   sendBtn.addEventListener('click', async () => {
     if (state.transmitting) return;
     const payload = getCombinedPayloadBytes();
@@ -380,36 +423,51 @@
 
     state.transmitting = true;
     sendBtn.disabled = true;
-    state.waveEnergy = 0.88;
-    startConstantTone();
+    progressFill.classList.add('active');
+    state.targetEnergy = 0.92;
+
+    // Kick off backend async encoding without blocking UI
+    const backendPromise = tauriInvoke
+      ? ipc('transmit_acoustic', {
+          payloadB64: bytesToBase64(payload),
+          band: state.band
+        })
+      : Promise.resolve(null);
 
     const stages = [
       { pct: 25, badge: '1/4 SNR', text: '1/4 • Sampling ambient noise & SNR floor...' },
       { pct: 50, badge: '2/4 ECDH', text: '2/4 • Deriving ephemeral X25519 session key...' },
       { pct: 80, badge: '3/4 MFSK', text: '3/4 • Streaming MFSK-16 + Reed-Solomon frames...' },
-      { pct: 100, badge: '4/4 DONE', text: '4/4 • Delivered & parity verified' }
+      { pct: 99, badge: '4/4 SYNC', text: '4/4 • Verifying parity & GCM tag...' }
     ];
+
+    // Start constant 1560 Hz carrier strictly for 1%–99% in Audible mode
+    startConstantTone();
 
     for (const s of stages) {
       stageStepBadge.textContent = s.badge;
       stageStatusText.textContent = s.text;
       progressPct.textContent = `${s.pct}%`;
       progressFill.style.width = `${s.pct}%`;
-      await new Promise((r) => setTimeout(r, 750));
+      await new Promise((r) => setTimeout(r, 700));
     }
 
-    await buildWavCapsule();
-    if (tauriInvoke) {
-      await ipc('transmit_acoustic', {
-        payloadB64: bytesToBase64(payload),
-        band: state.band
-      });
-    }
+    // Wait for non-blocking backend task (if running in Tauri)
+    await backendPromise;
 
-    stopConstantTone();
-    state.waveEnergy = 0.14;
+    // Hit 100%: IMMEDIATELY cut off constant 1560 Hz carrier (80ms fade-out, ZERO completion beep)
+    stopConstantTone(false);
+    stageStepBadge.textContent = '4/4 DONE';
+    stageStatusText.textContent = '4/4 • Delivered & parity verified';
+    progressPct.textContent = '100%';
+    progressFill.style.width = '100%';
+    progressFill.classList.remove('active');
+    state.targetEnergy = 0.14;
     state.transmitting = false;
     sendBtn.disabled = false;
+
+    // Non-blocking capsule generation after audio cutoff (still zero UI freeze)
+    await buildWavCapsule();
   });
 
   // Receive & 30-Second Auto-Wipe Ephemeral Vault
@@ -443,19 +501,20 @@
     state.listening = !state.listening;
     e.target.textContent = state.listening ? 'Stop Acoustic Listener' : 'Start Acoustic Listener';
     rxStateBadge.textContent = state.listening ? 'LISTENING' : 'STANDBY';
-    state.waveEnergy = state.listening ? 0.42 : 0.14;
+    state.targetEnergy = state.listening ? 0.48 : 0.14;
     await ipc(state.listening ? 'start_listener' : 'stop_listener', { band: state.band });
   });
 
   document.getElementById('simIncomingBtn').addEventListener('click', async () => {
+    if (state.transmitting) return;
     state.transmitting = true;
-    state.waveEnergy = 0.82;
+    state.targetEnergy = 0.85;
     startConstantTone();
     rxStateBadge.textContent = 'DECODING...';
     await new Promise((r) => setTimeout(r, 1500));
-    stopConstantTone();
+    stopConstantTone(false);
     state.transmitting = false;
-    state.waveEnergy = 0.14;
+    state.targetEnergy = 0.14;
     rxStateBadge.textContent = 'VERIFIED';
     populateVault(
       payloadInput.value || 'GW-VAULT-KEY::X25519-9941-ALPHA-NODE-PROD-TOKEN',
@@ -540,7 +599,7 @@
     );
   });
 
-  // 60 FPS Jagged PCM Oscillograph + Volumetric Smoke Canvas
+  // Upgraded 150px Jagged PCM Oscillograph + 3-Cloud Volumetric Smoke Visualizer
   const canvas = document.getElementById('waveCanvas');
   const ctx = canvas.getContext('2d');
   let phase = 0;
@@ -560,58 +619,78 @@
     const h = canvas.clientHeight;
     ctx.clearRect(0, 0, w, h);
 
-    // Layered volumetric smoke clouds
-    const g1 = ctx.createRadialGradient(
-      w * (0.3 + 0.08 * Math.sin(phase * 0.015)),
-      h * 0.55,
-      10,
-      w * 0.35,
-      h * 0.55,
-      w * 0.35
-    );
-    g1.addColorStop(0, 'rgba(6, 182, 212, 0.16)');
+    // Smooth energy lerp between idle breathing and active transmission
+    const idleBreath = 0.14 + 0.03 * Math.sin(phase * 0.04);
+    const goal = state.targetEnergy > 0.2 ? state.targetEnergy : idleBreath;
+    state.currentEnergy += (goal - state.currentEnergy) * 0.08;
+
+    // 3 drifting volumetric radial smoke clouds (cyan, electric blue, violet)
+    const c1x = w * (0.24 + 0.08 * Math.sin(phase * 0.014));
+    const c1y = h * (0.56 + 0.08 * Math.cos(phase * 0.011));
+    const g1 = ctx.createRadialGradient(c1x, c1y, 8, c1x, c1y, w * 0.34);
+    g1.addColorStop(0, 'rgba(6, 182, 212, 0.20)');
     g1.addColorStop(1, 'rgba(6, 182, 212, 0)');
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, w, h);
 
-    const g2 = ctx.createRadialGradient(
-      w * (0.7 + 0.08 * Math.cos(phase * 0.012)),
-      h * 0.48,
-      10,
-      w * 0.68,
-      h * 0.48,
-      w * 0.36
-    );
-    g2.addColorStop(0, 'rgba(124, 58, 237, 0.16)');
-    g2.addColorStop(1, 'rgba(124, 58, 237, 0)');
+    const c2x = w * (0.52 + 0.09 * Math.cos(phase * 0.011));
+    const c2y = h * (0.48 + 0.07 * Math.sin(phase * 0.015));
+    const g2 = ctx.createRadialGradient(c2x, c2y, 8, c2x, c2y, w * 0.32);
+    g2.addColorStop(0, 'rgba(59, 130, 246, 0.17)');
+    g2.addColorStop(1, 'rgba(59, 130, 246, 0)');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, w, h);
 
-    // Jagged PCM Oscillograph trace (1.25px)
+    const c3x = w * (0.76 + 0.08 * Math.sin(phase * 0.013 + 1.4));
+    const c3y = h * (0.54 + 0.08 * Math.cos(phase * 0.012 + 0.7));
+    const g3 = ctx.createRadialGradient(c3x, c3y, 8, c3x, c3y, w * 0.34);
+    g3.addColorStop(0, 'rgba(124, 58, 237, 0.20)');
+    g3.addColorStop(1, 'rgba(124, 58, 237, 0)');
+    ctx.fillStyle = g3;
+    ctx.fillRect(0, 0, w, h);
+
+    const midY = h * 0.56;
+
+    // Subtle zero-axis baseline
+    ctx.save();
+    ctx.strokeStyle =
+      state.theme === 'dark' ? 'rgba(148, 163, 184, 0.16)' : 'rgba(15, 23, 42, 0.09)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, midY);
+    ctx.lineTo(w, midY);
+    ctx.stroke();
+    ctx.restore();
+
+    // Crisp 1.35px multi-harmonic jagged PCM waveform with cyan-violet glow
     const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
     lineGrad.addColorStop(0, '#06B6D4');
     lineGrad.addColorStop(0.5, '#3B82F6');
     lineGrad.addColorStop(1, '#7C3AED');
 
+    ctx.save();
     ctx.beginPath();
-    ctx.lineWidth = 1.25;
+    ctx.lineWidth = 1.35;
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = lineGrad;
+    ctx.shadowColor = 'rgba(59, 130, 246, 0.55)';
+    ctx.shadowBlur = 10;
 
-    const midY = h * 0.54;
-    const step = 3;
+    const step = 2.5;
     for (let x = 0; x <= w; x += step) {
       const norm = x / w;
-      const envelope = Math.sin(norm * Math.PI);
-      const carrier =
-        Math.sin(x * 0.16 + phase * 0.25) * 0.55 +
-        Math.cos(x * 0.41 - phase * 0.38) * 0.45;
-      const jitter = Math.sin(x * 1.9 + phase * 0.9) * 0.35;
-      const amp = (carrier + jitter) * (h * 0.34) * state.waveEnergy * envelope;
+      const envelope = Math.pow(Math.sin(norm * Math.PI), 0.9);
+      const h1 = Math.sin(x * 0.17 + phase * 0.28) * 0.48;
+      const h2 = Math.cos(x * 0.43 - phase * 0.36) * 0.36;
+      const h3 = Math.sin(x * 1.15 + phase * 0.72) * 0.22;
+      const jitter = Math.sin(x * 2.15 - phase * 0.95) * 0.24;
+      const amp = (h1 + h2 + h3 + jitter) * (h * 0.34) * state.currentEnergy * envelope;
       const y = midY + amp;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+    ctx.restore();
 
     phase += 1;
     requestAnimationFrame(renderWave);

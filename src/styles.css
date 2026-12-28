@@ -211,6 +211,7 @@ body {
 }
 
 .segmented-tabs {
+  position: relative;
   display: inline-flex;
   background: var(--bg-subtle);
   padding: 4px;
@@ -218,7 +219,30 @@ body {
   gap: 4px;
 }
 
+.sliding-pill {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: calc(100% - 8px);
+  border-radius: 8px;
+  background: var(--bg-surface);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  pointer-events: none;
+  z-index: 0;
+  transform: translateX(4px);
+  width: 0;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              width 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sliding-pill.band-pill {
+  background: var(--accent-grad);
+  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+}
+
 .tab-btn {
+  position: relative;
+  z-index: 1;
   border: none;
   background: transparent;
   color: var(--text-secondary);
@@ -228,16 +252,15 @@ body {
   padding: 7px 16px;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.24s ease;
 }
 
 .tab-btn.active {
-  background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .band-switch {
+  position: relative;
   display: inline-flex;
   background: var(--bg-subtle);
   padding: 4px;
@@ -246,6 +269,8 @@ body {
 }
 
 .band-btn {
+  position: relative;
+  z-index: 1;
   border: none;
   background: transparent;
   color: var(--text-secondary);
@@ -255,29 +280,46 @@ body {
   padding: 7px 14px;
   border-radius: 8px;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: color 0.24s ease;
 }
 
 .band-btn.active {
-  background: var(--accent-grad);
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.28);
 }
 
 /* Pro Mode Collapsible Drawer */
 .pro-drawer {
-  display: none;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
   background: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: var(--radius-lg);
-  padding: 16px;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 12px;
+  padding: 0 16px;
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-8px);
+  pointer-events: none;
   box-shadow: var(--shadow-sm);
+  margin-top: -16px;
+  border-color: transparent;
+  transition: max-height 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+              opacity 0.28s ease,
+              transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+              padding 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              margin-top 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.25s ease;
 }
 
 .pro-drawer.open {
-  display: grid;
+  max-height: 260px;
+  opacity: 1;
+  transform: translateY(0);
+  padding: 16px;
+  margin-top: 0;
+  pointer-events: auto;
+  border-color: var(--border-color);
 }
 
 .pro-tile {
@@ -306,10 +348,24 @@ body {
 /* Workspace Cards */
 .workspace-panel {
   display: none;
+  opacity: 0;
+  transform: translateY(8px);
 }
 
 .workspace-panel.active {
   display: block;
+  animation: panelFadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes panelFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .grid-2 {
@@ -334,6 +390,19 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 0.24s ease,
+              border-color 0.24s ease;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-strong);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.09);
+}
+
+[data-theme="dark"] .card:hover {
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 
 .card-header {
@@ -473,10 +542,30 @@ textarea.secret-input:focus {
 }
 
 .progress-fill {
+  position: relative;
   height: 100%;
   width: 0%;
   background: var(--accent-grad);
-  transition: width 0.25s ease;
+  overflow: hidden;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-fill.active::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 100%
+  );
+  animation: progressShimmer 1.15s linear infinite;
+}
+
+@keyframes progressShimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
 }
 
 .wav-card {

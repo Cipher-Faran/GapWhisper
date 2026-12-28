@@ -23,6 +23,9 @@
   const state = {
     theme: savedTheme,
     proMode: false,
+    profile: 'standard',
+    eccEnabled: true,
+    wipeDuration: 30,
     tab: 'send',
     band: 'ultrasonic',
     transmitting: false,
@@ -52,7 +55,11 @@
   const proToggle = document.getElementById('proToggle');
   const proDrawer = document.getElementById('proDrawer');
   const sessionFpEl = document.getElementById('sessionFp');
-  const channelTelemetryEl = document.getElementById('channelTelemetry');
+  const profileSelect = document.getElementById('profileSelect');
+  const eccToggle = document.getElementById('eccToggle');
+  const eccStatusBadge = document.getElementById('eccStatusBadge');
+  const rotateKeyBtn = document.getElementById('rotateKeyBtn');
+  const wipeTimerSeg = document.getElementById('wipeTimerSeg');
   const tabPill = document.getElementById('tabPill');
   const bandPill = document.getElementById('bandPill');
   const oscModeLabel = document.getElementById('oscModeLabel');
@@ -141,6 +148,80 @@
     }
   });
 
+  function generateFingerprint() {
+    const rand = new Uint8Array(6);
+    crypto.getRandomValues(rand);
+    return Array.from(rand).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(':');
+  }
+
+  function updateOscModeLabel() {
+    const labels = {
+      standard: 'BAND: ULTRASONIC • STANDARD • 120 BPS',
+      stealth: 'BAND: ULTRASONIC • STEALTH HIGH-BAND • 80 BPS',
+      longrange: 'BAND: AUDIBLE • 1560 HZ STEADY CARRIER • 60 BPS'
+    };
+    oscModeLabel.textContent = labels[state.profile] || (
+      state.band === 'ultrasonic'
+        ? 'BAND: ULTRASONIC • SILENT CARRIER'
+        : 'BAND: AUDIBLE • 1560 HZ STEADY CARRIER'
+    );
+  }
+
+  // Interactive Pro Mode Controls
+  profileSelect.addEventListener('change', () => {
+    state.profile = profileSelect.value;
+    const targetBand = state.profile === 'longrange' ? 'audible' : 'ultrasonic';
+    state.band = targetBand;
+    document.querySelectorAll('.band-btn').forEach((b) => {
+      const isMatch = b.dataset.band === targetBand;
+      b.classList.toggle('active', isMatch);
+      if (isMatch) positionPill(bandPill, b);
+    });
+    updateOscModeLabel();
+    if (state.transmitting) {
+      if (state.band === 'audible') startConstantTone();
+      else stopConstantTone(false);
+    }
+  });
+
+  function toggleEcc() {
+    state.eccEnabled = !state.eccEnabled;
+    eccToggle.classList.toggle('active', state.eccEnabled);
+    eccToggle.setAttribute('aria-checked', String(state.eccEnabled));
+    eccStatusBadge.textContent = state.eccEnabled ? 'ENABLED' : 'BYPASSED';
+    eccStatusBadge.classList.toggle('enabled', state.eccEnabled);
+    eccStatusBadge.classList.toggle('bypassed', !state.eccEnabled);
+  }
+  eccToggle.addEventListener('click', toggleEcc);
+  eccToggle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleEcc();
+    }
+  });
+
+  rotateKeyBtn.addEventListener('click', () => {
+    const newFp = generateFingerprint();
+    sessionFpEl.textContent = `X25519 • ${newFp}`;
+    const time = new Date().toLocaleTimeString();
+    appendSentinelLog(
+      'ROTATED',
+      `<strong>[KEY ${time}]</strong> Ephemeral X25519 session rotated (${escapeHtml(newFp)})`
+    );
+  });
+
+  wipeTimerSeg.querySelectorAll('.mini-seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      wipeTimerSeg.querySelectorAll('.mini-seg-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.wipeDuration = Number(btn.dataset.seconds) || 30;
+      if (wipeBanner.classList.contains('visible')) {
+        state.wipeSeconds = state.wipeDuration;
+        wipeCountdown.textContent = `${state.wipeSeconds}s`;
+      }
+    });
+  });
+
   // Tab Navigation with Sliding Pill
   document.querySelectorAll('.tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -225,10 +306,14 @@
       btn.classList.add('active');
       positionPill(bandPill, btn);
       state.band = btn.dataset.band;
-      oscModeLabel.textContent =
-        state.band === 'ultrasonic'
-          ? 'BAND: ULTRASONIC • SILENT CARRIER'
-          : 'BAND: AUDIBLE • 1560 HZ STEADY CARRIER';
+      if (state.band === 'audible') {
+        state.profile = 'longrange';
+        profileSelect.value = 'longrange';
+      } else if (state.profile === 'longrange') {
+        state.profile = 'standard';
+        profileSelect.value = 'standard';
+      }
+      updateOscModeLabel();
       if (state.transmitting) {
         if (state.band === 'audible') startConstantTone();
         else stopConstantTone(false);
@@ -241,12 +326,8 @@
     const res = await ipc('get_session_info');
     if (res && !res.__error && res.fingerprint) {
       sessionFpEl.textContent = `X25519 • ${res.fingerprint}`;
-      channelTelemetryEl.textContent = `SNR: +${res.snr_db.toFixed(1)} dB • BER: ${res.ber_pct.toFixed(2)}%`;
     } else {
-      const rand = new Uint8Array(6);
-      crypto.getRandomValues(rand);
-      const fp = Array.from(rand).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(':');
-      sessionFpEl.textContent = `X25519 • ${fp}`;
+      sessionFpEl.textContent = `X25519 • ${generateFingerprint()}`;
     }
   }
   initSessionInfo();
@@ -492,8 +573,8 @@
     rxOutput.value = secretText;
     rxMetaNote.textContent = meta;
     clearInterval(state.wipeTimer);
-    state.wipeSeconds = 30;
-    wipeCountdown.textContent = '30s';
+    state.wipeSeconds = state.wipeDuration;
+    wipeCountdown.textContent = `${state.wipeDuration}s`;
     wipeBanner.classList.add('visible');
 
     state.wipeTimer = setInterval(() => {

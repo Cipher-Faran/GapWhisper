@@ -64,23 +64,48 @@
       </div>
     </nav>
 
-    <!-- Collapsible 2x2 Pro Mode Telemetry Drawer (Default OFF / Hidden) -->
-    <section class="pro-drawer" id="proDrawer" aria-label="Pro Mode Telemetry" aria-hidden="true">
+    <!-- Collapsible 2x2 Interactive Pro Mode Drawer (Default OFF / Hidden) -->
+    <section class="pro-drawer" id="proDrawer" aria-label="Pro Mode Controls" aria-hidden="true">
       <div class="pro-tile">
-        <span class="pro-tile-label">Modulation &amp; FEC</span>
-        <span class="pro-tile-val mono">MFSK-16 + Reed-Solomon (255,223)</span>
+        <label class="pro-tile-label" for="profileSelect">Carrier Profile &amp; Baud Rate</label>
+        <select class="pro-select mono" id="profileSelect">
+          <option value="standard">Standard (18.2–21.4 kHz • 120 bps)</option>
+          <option value="stealth">Stealth High-Band (19.6–22.0 kHz • 80 bps)</option>
+          <option value="longrange">Long-Range Audible (1560 Hz • 60 bps)</option>
+        </select>
       </div>
+
       <div class="pro-tile">
-        <span class="pro-tile-label">Ephemeral Session Key</span>
-        <span class="pro-tile-val mono" id="sessionFp">X25519 • initializing...</span>
+        <span class="pro-tile-label">Error Correction &amp; Framing</span>
+        <div class="pro-inline-row">
+          <span class="pro-tile-val mono">Reed-Solomon (255,223)</span>
+          <div class="pro-inline-actions">
+            <span class="badge-chip mono ecc-badge enabled" id="eccStatusBadge">ENABLED</span>
+            <div class="pro-mini-toggle active" id="eccToggle" role="switch" tabindex="0" aria-checked="true" aria-label="Toggle Reed-Solomon ECC">
+              <div class="switch"></div>
+            </div>
+          </div>
+        </div>
       </div>
+
       <div class="pro-tile">
-        <span class="pro-tile-label">Channel Telemetry</span>
-        <span class="pro-tile-val mono" id="channelTelemetry">SNR: +24.6 dB • BER: 0.00%</span>
+        <span class="pro-tile-label">Ephemeral X25519 Session Key</span>
+        <div class="pro-inline-row">
+          <span class="pro-tile-val mono" id="sessionFp">X25519 • initializing...</span>
+          <button class="btn-secondary pro-mini-btn" id="rotateKeyBtn" type="button">Rotate</button>
+        </div>
       </div>
+
       <div class="pro-tile">
-        <span class="pro-tile-label">Acoustic Buffer</span>
-        <span class="pro-tile-val mono">48.0 kHz • 16-bit PCM • Zero-Net</span>
+        <span class="pro-tile-label">Vault Auto-Wipe Timer</span>
+        <div class="pro-inline-row">
+          <span class="pro-tile-val">RAM scrub timeout</span>
+          <div class="mini-seg" id="wipeTimerSeg" role="group" aria-label="Auto-Wipe Duration">
+            <button type="button" class="mini-seg-btn mono" data-seconds="15">15s</button>
+            <button type="button" class="mini-seg-btn mono active" data-seconds="30">30s</button>
+            <button type="button" class="mini-seg-btn mono" data-seconds="60">60s</button>
+          </div>
+        </div>
       </div>
     </section>
 

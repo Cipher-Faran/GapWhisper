@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GapWhisper — Air-Gapped Acoustic Data Transfer</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Row 1: Top Header -->
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="squircle-logo" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round">
+            <path d="M3 12h2l2-5 3 10 3-13 3 11 2-3h3" />
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">
+            GapWhisper
+            <span class="status-pill" id="liveBadge"><span class="status-dot"></span>AIR-GAP READY</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="pro-toggle-wrap" id="proToggle" role="button" tabindex="0" aria-pressed="false">
+          <span>Pro Mode</span>
+          <div class="switch"></div>
+        </div>
+        <button class="theme-btn" id="themeBtn" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Row 2: Secondary Navigation & Mode Toggle -->
+    <nav class="sub-nav">
+      <div class="segmented-tabs" role="tablist">
+        <button class="tab-btn active" data-tab="send" role="tab" aria-selected="true">Send</button>
+        <button class="tab-btn" data-tab="receive" role="tab" aria-selected="false">Receive</button>
+        <button class="tab-btn" data-tab="sentinel" role="tab" aria-selected="false">Sentinel</button>
+      </div>
+
+      <div class="band-switch" role="group" aria-label="Acoustic Mode">
+        <button class="band-btn active" data-band="ultrasonic">Ultrasonic</button>
+        <button class="band-btn" data-band="audible">Audible</button>
+      </div>
+    </nav>
+
+    <!-- Collapsible 2x2 Pro Mode Telemetry Drawer -->
+    <section class="pro-drawer" id="proDrawer" aria-label="Pro Mode Telemetry">
+      <div class="pro-tile">
+        <span class="pro-tile-label">Modulation &amp; FEC</span>
+        <span class="pro-tile-val mono">MFSK-16 + Reed-Solomon (255,223)</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Ephemeral Session Key</span>
+        <span class="pro-tile-val mono" id="sessionFp">X25519 • initializing...</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Channel Telemetry</span>
+        <span class="pro-tile-val mono" id="channelTelemetry">SNR: +24.6 dB • BER: 0.00%</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Acoustic Buffer</span>
+        <span class="pro-tile-val mono">48.0 kHz • 16-bit PCM • Zero-Net</span>
+      </div>
+    </section>
+
+    <!-- SEND WORKSPACE -->
+    <main class="workspace-panel active" id="panel-send">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Encrypted Acoustic Transmitter</span>
+            <span class="badge-chip mono" id="byteCounter">0 / 4096 B</span>
+          </div>
+          <textarea class="secret-input" id="payloadInput" placeholder="Enter secret key, token, or air-gapped command...">GW-VAULT-KEY::X25519-9941-ALPHA-NODE-PROD-TOKEN</textarea>
+
+          <div class="dropzone" id="sendDropzone">
+            <span id="attachLabel">Optional attachment (≤ 4 KB): <strong>None</strong></span>
+            <div class="dropzone-actions">
+              <button class="btn-secondary" id="sampleFileBtn" type="button">+ key_shard.pem</button>
+              <input type="file" id="fileInput" hidden />
+              <button class="btn-secondary" id="browseFileBtn" type="button">Browse</button>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn-primary" id="sendBtn" type="button">Send via Acoustic Link</button>
+            <button class="btn-secondary" id="exportWavBtn" type="button">Export .WAV</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Transmission Pipeline</span>
+            <span class="badge-chip mono" id="stageStepBadge">IDLE</span>
+          </div>
+
+          <div class="progress-box">
+            <div class="progress-meta">
+              <span id="stageStatusText">Ready for air-gapped broadcast</span>
+              <span class="mono" id="progressPct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progressFill"></div>
+            </div>
+          </div>
+
+          <div class="wav-card">
+            <div class="wav-card-top">
+              <strong>Offline .WAV Capsule</strong>
+              <span class="badge-chip mono" id="wavSizeBadge">Not generated</span>
+            </div>
+            <div class="hash-line mono" id="wavHashText">SHA-256: Export or send to compute acoustic frame digest</div>
+            <a id="wavDownloadLink" class="btn-secondary wav-download" download="gapwhisper_packet.wav">Download gapwhisper_packet.wav</a>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- RECEIVE WORKSPACE -->
+    <main class="workspace-panel" id="panel-receive">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Acoustic Receiver &amp; Demodulator</span>
+            <span class="badge-chip mono" id="rxStateBadge">STANDBY</span>
+          </div>
+          <div class="btn-row">
+            <button class="btn-primary" id="listenBtn" type="button">Start Acoustic Listener</button>
+            <button class="btn-secondary" id="simIncomingBtn" type="button">Simulate Incoming Secret</button>
+          </div>
+          <div class="dropzone">
+            <span>Decode offline <strong>.WAV</strong> capsule file (≤ 2 MB)</span>
+            <div>
+              <input type="file" id="wavImportInput" accept=".wav,audio/wav" hidden />
+              <button class="btn-secondary" id="importWavBtn" type="button">Import .WAV</button>
+            </div>
+          </div>
+          <div class="meta-note mono" id="rxMetaNote">Anti-replay cache armed • 15s freshness window</div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Decrypted Ephemeral Vault</span>
+            <button class="btn-secondary" id="wipeNowBtn" type="button">Wipe Now</button>
+          </div>
+          <div class="wipe-banner" id="wipeBanner">
+            <span>RAM Auto-Wipe Active</span>
+            <span class="mono" id="wipeCountdown">30s</span>
+          </div>
+          <textarea class="secret-input" id="rxOutput" readonly placeholder="Decrypted acoustic payload will appear here..."></textarea>
+        </div>
+      </div>
+    </main>
+
+    <!-- SENTINEL IDS WORKSPACE -->
+    <main class="workspace-panel" id="panel-sentinel">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Sentinel Acoustic Intrusion Detection (IDS)</span>
+          <div class="dropzone-actions">
+            <span class="badge-chip mono" id="sentinelPeakBadge">PEAK: -68.4 dBFS</span>
+            <button class="btn-secondary" id="scanSentinelBtn" type="button">Run Spectrum Sweep</button>
+          </div>
+        </div>
+        <div class="log-list" id="sentinelLogs">
+          <div class="log-item">
+            <span><strong>[CLEAN]</strong> Ambient acoustic floor nominal (18.0–22.0 kHz)</span>
+            <span class="badge-chip mono">0 THREATS</span>
+          </div>
+          <div class="log-item">
+            <span><strong>[GUARD]</strong> Replay-nonce filter &amp; ultrasonic beacon blocker armed</span>
+            <span class="badge-chip mono">ACTIVE</span>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom 150px Jagged PCM Oscillograph + Smoke Stage -->
+    <section class="oscillograph-stage" aria-label="Live Acoustic Oscillograph">
+      <div class="stage-overlay mono">
+        <span id="oscModeLabel">BAND: ULTRASONIC • SILENT CARRIER</span>
+        <span id="oscFpsLabel">PCM OSCILLOGRAPH • 60 FPS</span>
+      </div>
+      <canvas id="waveCanvas"></canvas>
+    </section>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

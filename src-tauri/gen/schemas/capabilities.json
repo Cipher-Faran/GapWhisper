@@ -1,0 +1,1 @@
+{"default":{"identifier":"default","description":"Strict zero-network capability for GapWhisper. No HTTP, shell, or arbitrary filesystem permissions are granted.","local":true,"windows":["main"],"permissions":["core:default"]}}

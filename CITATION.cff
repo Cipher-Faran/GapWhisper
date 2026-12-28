@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you reference GapWhisper in research or security documentation, please cite it using the metadata below."
+title: "GapWhisper: Air-Gapped Acoustic Data-Transfer Utility"
+authors:
+  - alias: "Cipher-Faran"
+    name: "Faran"
+repository-code: "https://github.com/Cipher-Faran/GapWhisper"
+url: "https://github.com/Cipher-Faran/GapWhisper"
+license: MIT
+keywords:
+  - air-gapped
+  - acoustic-modem
+  - cybersecurity
+  - rust
+  - tauri
+  - aes-256-gcm
+  - x25519
+  - reed-solomon
+  - ultrasonic
+  - dsp

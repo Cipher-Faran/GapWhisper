@@ -121,55 +121,6 @@ pub fn import_wav_capsule(wav_bytes: &[u8]) -> Result<(Vec<f32>, String), AudioE
     Ok((samples, digest))
 }
 
-/// Plays a mono `f32` PCM buffer on the default output device via `cpal`.
-pub fn play_pcm_blocking(samples: Vec<f32>) -> Result<(), AudioError> {
-    let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or_else(|| AudioError::NoDevice("default output device not found".into()))?;
-    let config = device
-        .default_output_config()
-        .map_err(|e| AudioError::StreamError(e.to_string()))?;
-
-    let channels = config.channels() as usize;
-    let total = samples.len();
-    let idx = Arc::new(Mutex::new(0usize));
-    let idx_cb = Arc::clone(&idx);
-    let data = Arc::new(samples);
-    let data_cb = Arc::clone(&data);
-
-    let stream = device
-        .build_output_stream(
-            &config.into(),
-            move |out: &mut [f32], _| {
-                let mut pos = idx_cb.lock().unwrap_or_else(|e| e.into_inner());
-                for frame in out.chunks_mut(channels) {
-                    let s = if *pos < data_cb.len() {
-                        let v = data_cb[*pos];
-                        *pos += 1;
-                        v
-                    } else {
-                        0.0
-                    };
-                    for ch in frame.iter_mut() {
-                        *ch = s;
-                    }
-                }
-            },
-            |err| eprintln!("GapWhisper output stream error: {err}"),
-            None,
-        )
-        .map_err(|e| AudioError::StreamError(e.to_string()))?;
-
-    stream
-        .play()
-        .map_err(|e| AudioError::StreamError(e.to_string()))?;
-
-    let duration_ms = ((total as f32 / SAMPLE_RATE as f32) * 1000.0).ceil() as u64 + 80;
-    std::thread::sleep(Duration::from_millis(duration_ms.min(8_000)));
-    Ok(())
-}
-
 /// Captures a bounded mono audio window from the default microphone via `cpal`.
 pub fn capture_pcm_window(max_samples: usize, timeout_ms: u64) -> Result<Vec<f32>, AudioError> {
     let host = cpal::default_host();

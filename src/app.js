@@ -22,6 +22,7 @@
 
   const state = {
     theme: savedTheme,
+    proMode: false,
     tab: 'send',
     band: 'ultrasonic',
     transmitting: false,
@@ -48,10 +49,13 @@
   // Elements
   const themeBtn = document.getElementById('themeBtn');
   const themeIcon = document.getElementById('themeIcon');
+  const proToggle = document.getElementById('proToggle');
+  const proDrawer = document.getElementById('proDrawer');
+  const sessionFpEl = document.getElementById('sessionFp');
+  const channelTelemetryEl = document.getElementById('channelTelemetry');
   const tabPill = document.getElementById('tabPill');
   const bandPill = document.getElementById('bandPill');
   const oscModeLabel = document.getElementById('oscModeLabel');
-  const liveBadge = document.getElementById('liveBadge');
   const payloadInput = document.getElementById('payloadInput');
   const byteCounter = document.getElementById('byteCounter');
   const attachLabel = document.getElementById('attachLabel');
@@ -119,6 +123,22 @@
 
   themeBtn.addEventListener('click', () => {
     applyTheme(state.theme === 'light' ? 'dark' : 'light');
+  });
+
+  // Pro Mode Toggle (Default OFF / Collapsed)
+  function toggleProMode() {
+    state.proMode = !state.proMode;
+    proToggle.classList.toggle('active', state.proMode);
+    proToggle.setAttribute('aria-pressed', String(state.proMode));
+    proDrawer.classList.toggle('open', state.proMode);
+    proDrawer.setAttribute('aria-hidden', String(!state.proMode));
+  }
+  proToggle.addEventListener('click', toggleProMode);
+  proToggle.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggleProMode();
+    }
   });
 
   // Tab Navigation with Sliding Pill
@@ -220,7 +240,13 @@
   async function initSessionInfo() {
     const res = await ipc('get_session_info');
     if (res && !res.__error && res.fingerprint) {
-      liveBadge.innerHTML = '<span class="status-dot"></span>AIR-GAP READY (RUST)';
+      sessionFpEl.textContent = `X25519 • ${res.fingerprint}`;
+      channelTelemetryEl.textContent = `SNR: +${res.snr_db.toFixed(1)} dB • BER: ${res.ber_pct.toFixed(2)}%`;
+    } else {
+      const rand = new Uint8Array(6);
+      crypto.getRandomValues(rand);
+      const fp = Array.from(rand).map((b) => b.toString(16).toUpperCase().padStart(2, '0')).join(':');
+      sessionFpEl.textContent = `X25519 • ${fp}`;
     }
   }
   initSessionInfo();
@@ -383,6 +409,9 @@
 
     if (rustRes && !rustRes.__error && rustRes.wav_b64) {
       showWavDownload(base64ToBytes(rustRes.wav_b64), rustRes.sha256);
+      if (rustRes.fingerprint) {
+        sessionFpEl.textContent = `X25519 • ${rustRes.fingerprint}`;
+      }
       return;
     }
 

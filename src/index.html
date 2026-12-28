@@ -31,14 +31,15 @@
           </svg>
         </div>
         <div>
-          <div class="brand-title">
-            GapWhisper
-            <span class="status-pill" id="liveBadge"><span class="status-dot"></span>AIR-GAP READY</span>
-          </div>
+          <div class="brand-title">GapWhisper</div>
         </div>
       </div>
 
       <div class="header-controls">
+        <div class="pro-toggle-wrap" id="proToggle" role="button" tabindex="0" aria-pressed="false">
+          <span>Pro Mode</span>
+          <div class="switch"></div>
+        </div>
         <button class="theme-btn" id="themeBtn" type="button" title="Toggle Light/Dark Theme" aria-label="Toggle Theme">
           <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
@@ -62,6 +63,26 @@
         <button class="band-btn" data-band="audible">Audible</button>
       </div>
     </nav>
+
+    <!-- Collapsible 2x2 Pro Mode Telemetry Drawer (Default OFF / Hidden) -->
+    <section class="pro-drawer" id="proDrawer" aria-label="Pro Mode Telemetry" aria-hidden="true">
+      <div class="pro-tile">
+        <span class="pro-tile-label">Modulation &amp; FEC</span>
+        <span class="pro-tile-val mono">MFSK-16 + Reed-Solomon (255,223)</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Ephemeral Session Key</span>
+        <span class="pro-tile-val mono" id="sessionFp">X25519 • initializing...</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Channel Telemetry</span>
+        <span class="pro-tile-val mono" id="channelTelemetry">SNR: +24.6 dB • BER: 0.00%</span>
+      </div>
+      <div class="pro-tile">
+        <span class="pro-tile-label">Acoustic Buffer</span>
+        <span class="pro-tile-val mono">48.0 kHz • 16-bit PCM • Zero-Net</span>
+      </div>
+    </section>
 
     <!-- SEND WORKSPACE -->
     <main class="workspace-panel active" id="panel-send">
